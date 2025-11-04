@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Transaction Tracker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom styles for printing */
+        @media print {
+            .no-print { display: none !important; }
+            .print-area { width: 100%; margin: 0; padding: 0; }
+            body { background: white; }
+            h1, h2 { color: #000 !important; }
+            table { border-collapse: collapse; width: 100%; }
+            th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        }
+        /* Item management section list style */
+        #itemListContainer {
+            max-height: 250px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <div id="app" class="container mx-auto p-4 md:p-8 max-w-7xl">
+
+        <!-- Header -->
+        <header class="mb-8 p-6 bg-white shadow-xl rounded-lg no-print">
+            <h1 class="text-3xl font-extrabold text-indigo-700">Sales Transaction Tracker (Local Storage Mode)</h1>
+            <p class="text-gray-500 mt-1">Transactions and Item List are now saved in your browser using Local Storage.</p>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+            <!-- Left Column: Transaction Input Form and Item Management -->
+            <div class="lg:col-span-1 no-print space-y-8">
+                
+                <!-- 1. Transaction Input Form -->
+                <div class="bg-white p-6 shadow-xl rounded-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Record New Sale</h2>
+
+                    <form id="saleForm" class="space-y-4">
+                        <!-- Date -->
+                        <div>
+                            <label for="saleDate" class="block text-sm font-medium text-gray-700">Sale Date</label>
+                            <input type="date" id="saleDate" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:border-indigo-500 focus:ring-indigo-500">
+                        </div>
+
+                        <!-- Item Selector -->
+                        <div>
+                            <label for="itemSelect" class="block text-sm font-medium text-gray-700">Item Name</label>
+                            <select id="itemSelect" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:border-indigo-500 focus:ring-indigo-500 bg-white">
+                                <!-- Options populated by JS -->
+                            </select>
+                        </div>
+
+                        <!-- Quantity -->
+                        <div>
+                            <label for="quantityInput" class="block text-sm font-medium text-gray-700">Quantity</label>
+                            <input type="number" id="quantityInput" value="1" min="1" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:border-indigo-500 focus:ring-indigo-500" oninput="calculateTotal()">
+                        </div>
+
+                        <!-- Price (Custom/Default) -->
+                        <div>
+                            <label for="priceInput" class="block text-sm font-medium text-gray-700">Price Per Unit (PKR)</label>
+                            <input type="number" id="priceInput" value="0" min="1" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:border-indigo-500 focus:ring-indigo-500" oninput="calculateTotal()">
+                        </div>
+
+                        <!-- Credit/Udhaar Checkbox -->
+                        <div class="flex items-center pt-2">
+                            <input id="isCreditSale" type="checkbox" class="h-4 w-4 text-red-600 border-gray-300 rounded focus:ring-red-500">
+                            <label for="isCreditSale" class="ml-2 block text-sm font-medium text-red-700">
+                                **Credit Sale** (Given on Credit)
+                            </label>
+                        </div>
+                        
+                        <!-- Remarks -->
+                        <div>
+                            <label for="remarksInput" class="block text-sm font-medium text-gray-700">Remarks (Optional)</label>
+                            <textarea id="remarksInput" rows="2" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:border-indigo-500 focus:ring-indigo-500 resize-none"></textarea>
+                        </div>
+
+                        <!-- Total Output -->
+                        <div class="bg-indigo-50 p-3 rounded-md">
+                            <label class="block text-sm font-medium text-indigo-700">Total Sale Amount (PKR)</label>
+                            <p id="totalAmountDisplay" class="text-2xl font-bold text-indigo-900 mt-1">0</p>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150">
+                            Record Sale
+                        </button>
+                    </form>
+                    <p id="messageBox" class="text-center mt-3 text-sm text-green-600"></p>
+                </div>
+                
+                <!-- 2. Item Management Section -->
+                <div class="bg-white p-6 shadow-xl rounded-lg border border-gray-200">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Manage Item List</h2>
+                    
+                    <!-- Add New Item Form -->
+                    <form id="addItemForm" class="space-y-3 mb-4 p-3 bg-gray-50 rounded-md border">
+                        <div class="flex gap-2">
+                            <div class="flex-1">
+                                <label for="newItemName" class="block text-xs font-medium text-gray-600">New Item Name</label>
+                                <input type="text" id="newItemName" required placeholder="E.g., Mug Printing" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm">
+                            </div>
+                            <div class="w-1/3">
+                                <label for="newItemPrice" class="block text-xs font-medium text-gray-600">Price (PKR)</label>
+                                <input type="number" id="newItemPrice" value="100" min="0" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 transition duration-150">
+                            Add New Item
+                        </button>
+                    </form>
+
+                    <!-- Current Item List -->
+                    <h3 class="text-base font-semibold text-gray-700 mb-2 border-b pb-1">Current Items</h3>
+                    <div id="itemListContainer">
+                        <ul id="itemList" class="divide-y divide-gray-100">
+                            <!-- Items injected here -->
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Transaction List (Right Column) -->
+            <div class="lg:col-span-2 print-area">
+                <div class="bg-white p-6 shadow-xl rounded-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Monthly Transactions Report</h2>
+
+                    <!-- Filter Controls (No Print) -->
+                    <div class="flex flex-col md:flex-row gap-4 mb-4 no-print">
+                        <select id="monthFilter" class="rounded-md border-gray-300 shadow-sm p-2 border focus:ring-indigo-500 focus:border-indigo-500 bg-white"></select>
+                        <select id="yearFilter" class="rounded-md border-gray-300 shadow-sm p-2 border focus:ring-indigo-500 focus:border-indigo-500 bg-white"></select>
+                        <button id="filterButton" class="py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150">
+                            Apply Filter
+                        </button>
+                        <button onclick="printReport()" class="py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ml-auto">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-5a2 2 0 00-2-2H5a2 2 0 00-2 2v5a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 002 2zm2-4h2m-2 0a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                            Print Report
+                        </button>
+                    </div>
+
+                    <!-- Report Title for Printing -->
+                    <h3 id="monthlyReportTitle" class="text-lg font-semibold mb-4 text-gray-800 hidden print-area"></h3>
+
+                    <!-- Transaction Table -->
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-indigo-50">
+                                <tr>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider">Date</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider">Item</th>
+                                    <th class="px-3 py-2 text-right text-xs font-medium text-indigo-700 uppercase tracking-wider">Price (PKR)</th>
+                                    <th class="px-3 py-2 text-right text-xs font-medium text-indigo-700 uppercase tracking-wider">Qty</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider">Remarks</th>
+                                    <th class="px-3 py-2 text-right text-xs font-medium text-indigo-700 uppercase tracking-wider">Total (PKR)</th>
+                                    <!-- NEW: Action Column Header -->
+                                    <th class="px-3 py-2 text-center text-xs font-medium text-indigo-700 uppercase tracking-wider no-print">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- Transactions injected here -->
+                            </tbody>
+                            <tfoot id="transactionTableFooter">
+                                <!-- Summary injected here -->
+                            </tfoot>
+                        </table>
+                        <p id="noDataMessage" class="hidden text-center text-gray-500 py-6">No transactions recorded for this period.</p>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // State and data structure definition
+        const state = {
+            transactions: [],
+            items: [], 
+            currentMonth: new Date().getMonth(), // 0-11
+            currentYear: new Date().getFullYear(),
+        };
+        
+        // Default items list
+        const initialItems = [
+            { name: "PVC Card", price: 500 },
+            { name: "Plate Bike", price: 800 },
+            { name: "Plate Car", price: 1500 },
+            { name: "Keychain", price: 250 },
+            { name: "Vinyle Sticker", price: 150 },
+            { name: "Stamp", price: 400 }, 
+            { name: "Stationary/Other (Custom Price)", price: 0 }
+        ];
+
+        // --- DOM REFERENCES ---
+        const itemSelect = document.getElementById('itemSelect');
+        const monthFilter = document.getElementById('monthFilter');
+        const yearFilter = document.getElementById('yearFilter');
+        const saleDateInput = document.getElementById('saleDate');
+        const priceInput = document.getElementById('priceInput');
+        const quantityInput = document.getElementById('quantityInput');
+        const remarksInput = document.getElementById('remarksInput'); 
+        const isCreditSaleInput = document.getElementById('isCreditSale'); // Credit Input
+        const totalAmountDisplay = document.getElementById('totalAmountDisplay');
+        const transactionTableBody = document.getElementById('transactionTableBody');
+        const transactionTableFooter = document.getElementById('transactionTableFooter');
+        const saleForm = document.getElementById('saleForm');
+        const addItemForm = document.getElementById('addItemForm'); 
+        const newItemNameInput = document.getElementById('newItemName');
+        const newItemPriceInput = document.getElementById('newItemPrice');
+        const itemList = document.getElementById('itemList'); 
+        
+        // --- LOCAL STORAGE UTILITY FUNCTIONS ---
+
+        // Retrieve data from Local Storage and parse JSON
+        function getStorage(key, defaultValue) {
+            const data = localStorage.getItem(key);
+            if (data) {
+                try {
+                    return JSON.parse(data);
+                } catch (e) {
+                    console.error("Error parsing localStorage key:", key, e);
+                    return defaultValue;
+                }
+            }
+            return defaultValue;
+        }
+
+        // Stringify data to JSON and save to Local Storage
+        function setStorage(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch (e) {
+                console.error("Error setting localStorage key:", key, e);
+            }
+        }
+        
+        // --- ITEM MANAGEMENT LOGIC (Local Storage) ---
+
+        function loadItems() {
+            // Load items from local storage or use default list
+            state.items = getStorage('trackerItems', initialItems);
+
+            // If default items are loaded for the first time, save them to local storage
+            if (state.items.length === initialItems.length && getStorage('trackerItems') === null) {
+                saveItems(); 
+            }
+            
+            populateItemSelect();
+            renderItemManagementList();
+            calculateTotal();
+            // After items are loaded, load transactions
+            filterAndRenderTransactions(); 
+        }
+        
+        function saveItems() {
+            // Save updated items list to local storage
+            setStorage('trackerItems', state.items);
+            populateItemSelect();
+            renderItemManagementList();
+        }
+
+        function handleAddItemSubmit(e) {
+            e.preventDefault();
+            const name = newItemNameInput.value.trim();
+            const price = parseFloat(newItemPriceInput.value);
+
+            if (name === "" || isNaN(price) || price < 0) {
+                showMessage("Please enter a valid item name and price.", 'text-red-500');
+                return;
+            }
+            
+            // Check for duplicates
+            const existingItem = state.items.find(item => item.name.toLowerCase() === name.toLowerCase());
+            if (existingItem) {
+                showMessage(`Item "${name}" already exists.`, 'text-red-500');
+                return;
+            }
+
+            // Add new item
+            state.items.push({ name: name, price: price });
+            saveItems(); // Save to Local Storage
+            
+            // Reset form
+            newItemNameInput.value = '';
+            newItemPriceInput.value = '100'; 
+            showMessage(`Item "${name}" successfully added.`, 'text-green-600');
+        }
+
+        window.removeItem = function(itemName) {
+            // Remove the item
+            state.items = state.items.filter(item => item.name !== itemName);
+            saveItems(); // Save to Local Storage
+            showMessage(`Item "${itemName}" has been removed.`, 'text-indigo-600');
+        }
+
+        // --- UI RENDER FUNCTIONS ---
+
+        function populateItemSelect() {
+            itemSelect.innerHTML = ''; // Clear existing options
+
+            state.items.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.name;
+                // Add 'Custom Price' indicator if price is 0
+                const priceText = item.price === 0 ? ' (Custom Price)' : ` (PKR ${item.price.toLocaleString()})`;
+                option.textContent = `${item.name}${priceText}`;
+                itemSelect.appendChild(option);
+            });
+            updatePriceBasedOnSelection();
+        }
+
+        function renderItemManagementList() {
+            itemList.innerHTML = '';
+            
+            if (state.items.length === 0) {
+                itemList.innerHTML = '<li class="p-2 text-sm text-gray-500">No items defined. Add a new item above.</li>';
+                return;
+            }
+
+            state.items.forEach(item => {
+                const li = document.createElement('li');
+                li.className = 'flex justify-between items-center py-2 px-1 hover:bg-gray-50';
+                
+                // Item Name and Price
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'text-sm text-gray-800 font-medium';
+                nameSpan.textContent = item.name;
+                
+                const priceSpan = document.createElement('span');
+                priceSpan.className = 'text-xs text-gray-500 ml-2';
+                priceSpan.textContent = item.price === 0 ? ' (Custom)' : `(PKR ${item.price.toLocaleString()})`;
+                nameSpan.appendChild(priceSpan);
+
+                li.appendChild(nameSpan);
+
+                // Remove Button
+                const removeButton = document.createElement('button');
+                removeButton.className = 'text-red-500 hover:text-red-700 p-1 rounded-full transition duration-150';
+                removeButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`;
+                // Call removeItem
+                removeButton.setAttribute('onclick', `removeItem('${item.name.replace(/'/g, "\\'")}')`);
+                
+                li.appendChild(removeButton);
+                itemList.appendChild(li);
+            });
+        }
+
+
+        function setupUI() {
+            // 2. Populate Month/Year Filters
+            const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            
+            months.forEach((name, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = name;
+                if (index === state.currentMonth) {
+                    option.selected = true;
+                }
+                monthFilter.appendChild(option);
+            });
+
+            const currentYear = new Date().getFullYear();
+            for (let i = currentYear; i >= currentYear - 5; i--) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i;
+                if (i === state.currentYear) {
+                    option.selected = true;
+                }
+                yearFilter.appendChild(option);
+            }
+
+            // Set initial date to today
+            saleDateInput.valueAsDate = new Date();
+            newItemPriceInput.value = 100; // Default price for new item
+
+            // 3. Attach Event Listeners
+            itemSelect.addEventListener('change', updatePriceBasedOnSelection);
+            saleForm.addEventListener('submit', handleFormSubmit);
+            addItemForm.addEventListener('submit', handleAddItemSubmit);
+            monthFilter.addEventListener('change', updateFilterState);
+            yearFilter.addEventListener('change', updateFilterState);
+            document.getElementById('filterButton').addEventListener('click', filterAndRenderTransactions);
+
+            // Expose global functions to window object
+            window.calculateTotal = calculateTotal;
+            window.printReport = printReport;
+            window.removeItem = removeItem; 
+            window.deleteTransaction = deleteTransaction; // Expose new function
+        }
+
+        function updatePriceBasedOnSelection() {
+            const selectedItemName = itemSelect.value;
+            // Find item from state.items list
+            const item = state.items.find(i => i.name === selectedItemName);
+            const price = item ? item.price : 0;
+            priceInput.value = price;
+
+            // Allow editing if price is 0
+            priceInput.readOnly = (item && item.price !== 0);
+            
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            const quantity = parseInt(quantityInput.value) || 0;
+            const price = parseFloat(priceInput.value) || 0;
+            const total = quantity * price;
+            totalAmountDisplay.textContent = total.toLocaleString();
+        }
+
+        function updateFilterState() {
+            state.currentMonth = parseInt(monthFilter.value);
+            state.currentYear = parseInt(yearFilter.value);
+            // Transactions will be loaded on 'Apply Filter' button click
+        }
+
+        // --- TRANSACTION DATA HANDLING (Local Storage) ---
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const date = new Date(saleDateInput.value);
+            const item = itemSelect.value;
+            const quantity = parseInt(quantityInput.value);
+            const price = parseFloat(priceInput.value);
+            const total = quantity * price;
+            const remarks = remarksInput.value.trim(); 
+            const isCredit = isCreditSaleInput.checked; // Capture credit status
+
+            if (total <= 0) {
+                showMessage("Please enter a valid price and quantity.", 'text-red-500');
+                return;
+            }
+
+            const transactionData = {
+                item,
+                price,
+                quantity,
+                total,
+                remarks, 
+                isCredit, // Save credit status
+                // Save Date as Unix timestamp (milliseconds) in Local Storage
+                timestamp: date.getTime(),
+                createdAt: new Date().getTime() 
+            };
+
+            saveTransaction(transactionData);
+        }
+
+        function saveTransaction(data) {
+            // Retrieve current transactions and last ID from local storage
+            const transactions = getStorage('trackerTransactions', []);
+            let lastId = getStorage('trackerLastId', 0);
+            lastId++;
+
+            // Assign unique ID to new transaction
+            const transactionData = { ...data, id: lastId };
+            transactions.push(transactionData);
+
+            // Save transactions and updated last ID to local storage
+            setStorage('trackerTransactions', transactions);
+            setStorage('trackerLastId', lastId);
+
+            showMessage("Sale recorded successfully!", 'text-green-600');
+
+            // Reset form inputs (keep date/item, reset qty/remarks/credit status)
+            quantityInput.value = 1;
+            remarksInput.value = ''; 
+            isCreditSaleInput.checked = false; // Reset credit status
+            calculateTotal();
+            
+            // Update UI
+            filterAndRenderTransactions();
+        }
+
+        // --- NEW: Function to delete a transaction ---
+        window.deleteTransaction = function(id) {
+            // Ensure ID is treated as a number
+            const transactionId = parseInt(id); 
+
+            // Filter out the transaction with the matching ID
+            const updatedTransactions = state.transactions.filter(t => t.id !== transactionId);
+
+            // Update state
+            state.transactions = updatedTransactions; 
+
+            // Save the remaining transactions back to local storage
+            // Note: We need to convert the Date object in state back to a timestamp for storage
+            setStorage('trackerTransactions', updatedTransactions.map(t => ({
+                item: t.item,
+                price: t.price,
+                quantity: t.quantity,
+                total: t.total,
+                remarks: t.remarks, 
+                isCredit: t.isCredit,
+                timestamp: t.timestamp.getTime(), // Convert Date back to timestamp
+                createdAt: t.createdAt,
+                id: t.id
+            })));
+
+            showMessage(`Transaction ID ${transactionId} deleted successfully.`, 'text-red-600');
+            // Re-render the transactions table to reflect the change
+            filterAndRenderTransactions(); 
+        }
+
+        function filterAndRenderTransactions() {
+            // Load all transactions from local storage
+            const allTransactions = getStorage('trackerTransactions', []);
+            
+            // Convert Unix timestamp back to Date object and store in state
+            state.transactions = allTransactions.map(t => ({
+                ...t,
+                timestamp: new Date(t.timestamp), 
+                // Ensure isCredit is defined, defaults to false for old records
+                isCredit: t.isCredit === undefined ? false : t.isCredit,
+                // Ensure ID is present for deletion
+                id: t.id
+            }));
+            
+            // Client-side filtering logic
+            const start = new Date(state.currentYear, state.currentMonth, 1).getTime();
+            // End of the last day of the month
+            const end = new Date(state.currentYear, state.currentMonth + 1, 0, 23, 59, 59, 999).getTime(); 
+
+            const filteredTransactions = state.transactions
+                // Filter by date range
+                .filter(t => t.timestamp.getTime() >= start && t.timestamp.getTime() <= end)
+                // Sort by date in ascending order
+                .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime()); 
+
+            renderTransactions(filteredTransactions);
+            
+            const monthName = monthFilter.options[state.currentMonth].textContent;
+            showMessage(`Report for ${monthName}, ${state.currentYear} loaded.`, 'text-indigo-600');
+        }
+
+        function renderTransactions(transactions) {
+            let totalSales = 0;
+            let totalCreditSales = 0; // Credit total
+            transactionTableBody.innerHTML = '';
+            transactionTableFooter.innerHTML = '';
+            document.getElementById('noDataMessage').classList.add('hidden');
+            
+            if (transactions.length === 0) {
+                document.getElementById('noDataMessage').classList.remove('hidden');
+                return;
+            }
+
+            transactions.forEach(t => {
+                totalSales += t.total;
+                if (t.isCredit) {
+                    totalCreditSales += t.total;
+                }
+
+                // Format the date
+                const dateString = t.timestamp.toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' });
+                const remarksText = t.remarks && t.remarks.length > 0 ? t.remarks : '-'; 
+                
+                // Add badge for credit sales
+                const itemDisplay = t.isCredit 
+                    ? `<div class="font-medium">${t.item}</div><span class="text-xs font-semibold inline-block py-1 px-2 rounded-full text-red-600 bg-red-100 mt-1">Credit</span>`
+                    : t.item;
+
+                const row = `
+                    <tr class="${t.isCredit ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-gray-50'}">
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-800">${dateString}</td>
+                        <td class="px-3 py-2 text-sm text-gray-800">${itemDisplay}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-800">${t.price.toLocaleString()}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-800">${t.quantity}</td>
+                        <td class="px-3 py-2 text-sm text-gray-800 max-w-xs truncate">${remarksText}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-right font-medium ${t.isCredit ? 'text-red-700' : 'text-indigo-700'}">${t.total.toLocaleString()}</td>
+                        
+                        <!-- NEW: Delete Button Column -->
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-center no-print">
+                            <button onclick="deleteTransaction(${t.id})" 
+                                class="text-red-500 hover:text-red-700 transition duration-150 p-1 rounded-full"
+                                title="Delete Transaction">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                                </svg>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                transactionTableBody.innerHTML += row;
+            });
+
+            // Calculate Net Cash Sales
+            const totalCashSales = totalSales - totalCreditSales;
+
+            // Footer Summary 
+            const footer = `
+                <tr class="bg-indigo-100 font-bold">
+                    <td colspan="5" class="px-3 py-2 text-right text-sm text-indigo-900 uppercase">Total Sales:</td>
+                    <td class="px-3 py-2 text-right text-base text-indigo-900">${totalSales.toLocaleString()} PKR</td>
+                    <td class="px-3 py-2 no-print"></td>
+                </tr>
+                <tr class="bg-red-100 font-semibold">
+                    <td colspan="5" class="px-3 py-2 text-right text-sm text-red-900 uppercase">Total Credit Sales:</td>
+                    <td class="px-3 py-2 text-right text-base text-red-900">${totalCreditSales.toLocaleString()} PKR</td>
+                    <td class="px-3 py-2 no-print"></td>
+                </tr>
+                <tr class="bg-green-100 font-bold">
+                    <td colspan="5" class="px-3 py-2 text-right text-sm text-green-900 uppercase">Net Cash Sales (Income):</td>
+                    <td class="px-3 py-2 text-right text-base text-green-900">${totalCashSales.toLocaleString()} PKR</td>
+                    <td class="px-3 py-2 no-print"></td>
+                </tr>
+            `;
+            transactionTableFooter.innerHTML = footer;
+        }
+
+        function showMessage(text, colorClass) {
+            const msgBox = document.getElementById('messageBox');
+            msgBox.textContent = text;
+            msgBox.className = `text-center mt-3 text-sm ${colorClass}`;
+            setTimeout(() => {
+                msgBox.textContent = '';
+                msgBox.className = `text-center mt-3 text-sm text-green-600`;
+            }, 5000);
+        }
+
+        function printReport() {
+            const monthName = monthFilter.options[state.currentMonth].textContent;
+            const year = state.currentYear;
+            document.getElementById('monthlyReportTitle').textContent = `Monthly Sales Report: ${monthName}, ${year}`;
+            document.getElementById('monthlyReportTitle').classList.remove('hidden');
+
+            window.print();
+            
+            setTimeout(() => {
+                document.getElementById('monthlyReportTitle').classList.add('hidden');
+            }, 1000);
+        }
+
+        // --- START APP ---
+        setupUI();
+        loadItems(); // Start with item loading, which triggers transaction loading
+    </script>
+</body>
+</html>
