@@ -70,6 +70,7 @@
                         <!-- Price (Custom/Default) -->
                         <div>
                             <label for="priceInput" class="block text-sm font-medium text-gray-700">Price Per Unit (PKR)</label>
+                            <!-- NOTE: The 'readonly' property is now controlled only by JS on selection, allowing manual override. -->
                             <input type="number" id="priceInput" value="0" min="1" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:border-indigo-500 focus:ring-indigo-500" oninput="calculateTotal()">
                         </div>
 
@@ -412,8 +413,11 @@
             const price = item ? item.price : 0;
             priceInput.value = price;
 
-            // Allow editing if price is 0
-            priceInput.readOnly = (item && item.price !== 0);
+            // --- MODIFICATION START ---
+            // Removed the line: priceInput.readOnly = (item && item.price !== 0);
+            // This ensures the price input field remains editable at all times.
+            priceInput.readOnly = false; // Explicitly set to false to override any potential prior state
+            // --- MODIFICATION END ---
             
             calculateTotal();
         }
@@ -586,7 +590,7 @@
                         <td class="px-3 py-2 text-sm text-gray-800 max-w-xs truncate">${remarksText}</td>
                         <td class="px-3 py-2 whitespace-nowrap text-sm text-right font-medium ${t.isCredit ? 'text-red-700' : 'text-indigo-700'}">${t.total.toLocaleString()}</td>
                         
-                        <!-- NEW: Delete Button Column -->
+                        <!-- Delete Button Column -->
                         <td class="px-3 py-2 whitespace-nowrap text-sm text-center no-print">
                             <button onclick="deleteTransaction(${t.id})" 
                                 class="text-red-500 hover:text-red-700 transition duration-150 p-1 rounded-full"
